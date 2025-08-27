@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>114學年度班級宣導時段選擇</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
+        
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .slide-in {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateY(-10px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-50 to-pink-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- 標題區域 -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">114學年度班級宣導時段選擇</h1>
+            <p class="text-gray-600">請選擇您的班級宣導時段</p>
+        </div>
+
+        <!-- 使用者登入區域 -->
+        <div id="loginSection" class="bg-white rounded-xl shadow-lg p-6 mb-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">👋 請輸入您的班級</h2>
+            <div class="flex gap-3">
+                <input type="text" id="userName" placeholder="輸入您的班級..." 
+                       class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                <button onclick="joinMenu()" 
+                        class="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium">
+                    加入選單
+                </button>
+            </div>
+        </div>
+
+        <!-- 主選單區域 -->
+        <div id="menuSection" class="hidden">
+            <!-- 當前使用者資訊 -->
+            <div class="bg-white rounded-xl shadow-lg p-4 mb-6">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-3 h-3 bg-green-500 rounded-full pulse-animation"></div>
+                        <span class="font-medium text-gray-800">目前使用者：<span id="currentUser" class="text-purple-600"></span></span>
+                    </div>
+                    <button onclick="logout()" class="text-sm text-gray-500 hover:text-gray-700">登出</button>
+                </div>
+            </div>
+
+            <!-- 日期選擇 -->
+            <div id="dateSelection" class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-6">📅 選擇日期</h2>
+                <div class="mb-4">
+                    <label for="monthSelect" class="block text-sm font-medium text-gray-700 mb-2">選擇月份：</label>
+                    <select id="monthSelect" onchange="generateDates()" class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        <option value="9">9月</option>
+                        <option value="10">10月</option>
+                        <option value="11">11月</option>
+                        <option value="12">12月</option>
+                    </select>
+                </div>
+                <div id="dateGrid" class="grid grid-cols-7 gap-2">
+                    <!-- 日期會動態生成 -->
+                </div>
+            </div>
+
+            <!-- 時間段選擇 -->
+            <div id="timeSelection" class="bg-white rounded-xl shadow-lg p-6 mb-6 hidden">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-semibold text-gray-800">⏰ 選擇時間段</h2>
+                    <button onclick="backToDateSelection()" class="text-sm text-purple-600 hover:text-purple-700">← 重新選擇日期</button>
+                </div>
+                <div class="mb-4 p-3 bg-purple-50 rounded-lg">
+                    <p class="text-purple-800 font-medium">已選日期：<span id="selectedDate"></span></p>
+                </div>
+                <div class="grid md:grid-cols-2 gap-4" id="timeSlotGrid">
+                    <!-- 時間段會動態生成 -->
+                </div>
+            </div>
+
+            <!-- 查看結果按鈕 -->
+            <div class="text-center mb-6">
+                <button onclick="showResults()" 
+                        class="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium text-lg">
+                    📊 查看所有人的選擇結果
+                </button>
+            </div>
+
+            <!-- 結果顯示區域 -->
+            <div id="resultsSection" class="bg-white rounded-xl shadow-lg p-6 mb-6 hidden">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-semibold text-gray-800">📋 最終結果</h2>
+                    <button onclick="hideResults()" class="text-sm text-gray-500 hover:text-gray-700">✕ 關閉</button>
+                </div>
+                <div id="resultsContent">
+                    <!-- 結果會動態生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 應用程式變數
+        let selections = JSON.parse(localStorage.getItem('classSelections')) || {};
+        let currentUserName = '';
+        let selectedDateValue = '';
+        let selectedDateDisplay = '';
+
+        function joinMenu() {
+            const userName = document.getElementById('userName').value.trim();
+            if (!userName) {
+                alert('請輸入您的班級！');
+                return;
+            }
+            
+            currentUserName = userName;
+            document.getElementById('currentUser').textContent = userName;
+            document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('menuSection').classList.remove('hidden');
+            
+            // 初始化頁面
+            generateDates();
+        }
+
+        function logout() {
+            currentUserName = '';
+            selectedDateValue = '';
+            selectedDateDisplay = '';
+            document.getElementById('loginSection').classList.remove('hidden');
+            document.getElementById('menuSection').classList.add('hidden');
+            document.getElementById('userName').value = '';
+            document.getElementById('dateSelection').classList.remove('hidden');
+            document.getElementById('timeSelection').classList.add('hidden');
+        }
+
+        function selectDate(dateValue, dateDisplay, dayOfWeek) {
+            selectedDateValue = dateValue;
+            selectedDateDisplay = dateDisplay;
+            
+            // 視覺回饋
+            const dateItems = document.querySelectorAll('.date-item');
+            dateItems.forEach(item => item.classList.remove('border-green-500', 'bg-green-50'));
+            event.currentTarget.classList.add('border-green-500', 'bg-green-50');
+            
+            // 顯示時間選擇
+            document.getElementById('selectedDate').textContent = dateDisplay;
+            generateTimeSlots(dayOfWeek);
+            document.getElementById('dateSelection').classList.add('hidden');
+            document.getElementById('timeSelection').classList.remove('hidden');
+        }
+
+        function generateTimeSlots(dayOfWeek) {
+            const timeSlotGrid = document.getElementById('timeSlotGrid');
+            let timeSlots = [
+                { time: '8:00-8:10', label: '早上時段', icon: '🌅' },
+                { time: '8:20-8:30', label: '晚上時段', icon: '🌆' }
+            ];
+            
+            // 星期一(1)和星期四(4)移除8:00時段
+            if (dayOfWeek === 1 || dayOfWeek === 4) {
+                timeSlots = timeSlots.filter(slot => slot.time !== '8:00-8:10');
+            }
+            
+            timeSlotGrid.innerHTML = '';
+            
+            timeSlots.forEach(slot => {
+                const isOccupied = isTimeSlotOccupied(selectedDateDisplay, slot.time);
+                const isMySelection = isMyTimeSlot(selectedDateDisplay, slot.time);
+                const occupiedBy = getTimeSlotOccupant(selectedDateDisplay, slot.time);
+                
+                const slotDiv = document.createElement('div');
+                
+                if (isOccupied && !isMySelection) {
+                    // 已被其他人選擇，顯示鎖定狀態
+                    slotDiv.className = 'p-4 border-2 border-red-300 bg-red-50 rounded-lg opacity-60';
+                    slotDiv.innerHTML = `
+                        <div class="text-center">
+                            <span class="text-2xl block mb-2">🔒</span>
+                            <p class="text-gray-500 font-medium">${slot.time}</p>
+                            <p class="text-red-600 text-sm mt-2">已被 ${occupiedBy} 選擇</p>
+                        </div>
+                    `;
+                } else if (isMySelection) {
+                    // 我的選擇，顯示已選中狀態
+                    slotDiv.className = 'p-4 border-2 border-green-500 bg-green-50 rounded-lg cursor-pointer hover:border-green-600 transition-colors';
+                    slotDiv.onclick = () => selectTime(slot.time);
+                    slotDiv.innerHTML = `
+                        <div class="text-center">
+                            <span class="text-2xl block mb-2">${slot.icon}</span>
+                            <p class="text-green-600 font-medium">${slot.time}</p>
+                            <p class="text-green-600 text-sm mt-2">✓ 你的選擇</p>
+                        </div>
+                    `;
+                } else {
+                    // 可選擇狀態
+                    slotDiv.className = 'p-4 border-2 border-gray-200 rounded-lg hover:border-purple-300 transition-colors cursor-pointer';
+                    slotDiv.onclick = () => selectTime(slot.time);
+                    slotDiv.innerHTML = `
+                        <div class="text-center">
+                            <span class="text-2xl block mb-2">${slot.icon}</span>
+                            <p class="text-purple-600 font-medium">${slot.time}</p>
+                        </div>
+                    `;
+                }
+                
+                timeSlotGrid.appendChild(slotDiv);
+            });
+        }
+
+        function isTimeSlotOccupied(date, time) {
+            for (const [userName, selection] of Object.entries(selections)) {
+                if (selection.date === date && selection.time === time) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function getTimeSlotOccupant(date, time) {
+            for (const [userName, selection] of Object.entries(selections)) {
+                if (selection.date === date && selection.time === time) {
+                    return userName;
+                }
+            }
+            return null;
+        }
+
+        function isMyTimeSlot(date, time) {
+            if (!currentUserName || !selections[currentUserName]) return false;
+            return selections[currentUserName].date === date && 
+                   selections[currentUserName].time === time;
+        }
+
+        function selectTime(timeSlot) {
+            if (!currentUserName || !selectedDateValue) return;
+            
+            // 檢查是否已被其他人選擇
+            if (isTimeSlotOccupied(selectedDateDisplay, timeSlot) && !isMyTimeSlot(selectedDateDisplay, timeSlot)) {
+                const occupant = getTimeSlotOccupant(selectedDateDisplay, timeSlot);
+                alert(`這個時段已經被 ${occupant} 選了！`);
+                return;
+            }
+            
+            const fullSelection = `${selectedDateDisplay} ${timeSlot}`;
+            
+            // 更新當前使用者的選擇
+            selections[currentUserName] = {
+                date: selectedDateDisplay,
+                time: timeSlot,
+                fullSelection: fullSelection,
+                timestamp: new Date().toLocaleTimeString('zh-TW')
+            };
+            
+            // 儲存到 localStorage
+            localStorage.setItem('classSelections', JSON.stringify(selections));
+            
+            // 重新生成時間段顯示
+            const date = new Date(selectedDateValue);
+            generateTimeSlots(date.getDay());
+            
+            // 顯示成功訊息
+            alert(`已成功選擇：${fullSelection}`);
+        }
+
+        function backToDateSelection() {
+            document.getElementById('dateSelection').classList.remove('hidden');
+            document.getElementById('timeSelection').classList.add('hidden');
+        }
+
+        function showResults() {
+            const resultsSection = document.getElementById('resultsSection');
+            const resultsContent = document.getElementById('resultsContent');
+            
+            // 生成結果內容
+            let resultsHTML = '';
+            
+            if (Object.keys(selections).length === 0) {
+                resultsHTML = `
+                    <div class="text-center py-8">
+                        <p class="text-gray-500 text-lg">目前還沒有人做出選擇</p>
+                        <p class="text-gray-400 text-sm mt-2">請先選擇日期和時間</p>
+                    </div>
+                `;
+            } else {
+                // 按日期和時間分組
+                const groupedSelections = {};
+                
+                for (const [userName, selection] of Object.entries(selections)) {
+                    const key = `${selection.date} ${selection.time}`;
+                    if (!groupedSelections[key]) {
+                        groupedSelections[key] = [];
+                    }
+                    groupedSelections[key].push({
+                        name: userName,
+                        timestamp: selection.timestamp
+                    });
+                }
+                
+                resultsHTML = '<div class="space-y-4">';
+                
+                // 顯示統計摘要
+                resultsHTML += `
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <h3 class="font-semibold text-blue-800 mb-2">📈 統計摘要</h3>
+                        <p class="text-blue-700">總共 ${Object.keys(selections).length} 人已做出選擇</p>
+                        <p class="text-blue-700">共有 ${Object.keys(groupedSelections).length} 個不同的時段被選擇</p>
+                    </div>
+                `;
+                
+                // 顯示每個時段的選擇
+                for (const [timeSlot, users] of Object.entries(groupedSelections)) {
+                    resultsHTML += `
+                        <div class="border border-gray-200 rounded-lg p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="font-semibold text-gray-800">🕐 ${timeSlot}</h3>
+                                <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-sm">${users.length} 人選擇</span>
+                            </div>
+                            <div class="space-y-2">
+                    `;
+                    
+                    users.forEach(user => {
+                        const isCurrentUser = user.name === currentUserName;
+                        resultsHTML += `
+                            <div class="flex items-center justify-between p-2 ${isCurrentUser ? 'bg-green-50 border border-green-200' : 'bg-gray-50'} rounded">
+                                <span class="font-medium ${isCurrentUser ? 'text-green-800' : 'text-gray-800'}">
+                                    ${user.name} ${isCurrentUser ? '(你)' : ''}
+                                </span>
+                                <span class="text-sm text-gray-500">選擇時間：${user.timestamp}</span>
+                            </div>
+                        `;
+                    });
+                    
+                    resultsHTML += `
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                resultsHTML += '</div>';
+            }
+            
+            resultsContent.innerHTML = resultsHTML;
+            resultsSection.classList.remove('hidden');
+            
+            // 滾動到結果區域
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function hideResults() {
+            document.getElementById('resultsSection').classList.add('hidden');
+        }
+
+        function generateDates() {
+            const monthSelect = document.getElementById('monthSelect');
+            const selectedMonth = parseInt(monthSelect.value);
+            const dateGrid = document.getElementById('dateGrid');
+            
+            // 清空現有日期
+            dateGrid.innerHTML = '';
+            
+            // 添加星期標題
+            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+            weekdays.forEach(day => {
+                const dayHeader = document.createElement('div');
+                dayHeader.className = 'text-center text-sm font-medium text-gray-500 p-2';
+                dayHeader.textContent = day;
+                dateGrid.appendChild(dayHeader);
+            });
+            
+            // 獲取該月的天數和第一天是星期幾
+            const year = 2024;
+            const daysInMonth = new Date(year, selectedMonth, 0).getDate();
+            const firstDayOfWeek = new Date(year, selectedMonth - 1, 1).getDay();
+            
+            // 添加空白格子（月初前的空白）
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                const emptyDiv = document.createElement('div');
+                dateGrid.appendChild(emptyDiv);
+            }
+            
+            // 添加日期
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(year, selectedMonth - 1, day);
+                const dayOfWeek = date.getDay();
+                const weekdayNames = ['日', '一', '二', '三', '四', '五', '六'];
+                const monthNames = ['', '1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+                
+                // 跳過星期二(2)、星期六(6)、星期日(0)
+                if (dayOfWeek === 0 || dayOfWeek === 2 || dayOfWeek === 6) {
+                    const dateDiv = document.createElement('div');
+                    dateDiv.className = 'p-2 border border-gray-100 rounded-lg bg-gray-50 text-center opacity-50';
+                    dateDiv.innerHTML = `
+                        <div class="text-sm text-gray-400">${day}</div>
+                        <div class="text-xs text-gray-400">不可選</div>
+                    `;
+                    dateGrid.appendChild(dateDiv);
+                    continue;
+                }
+                
+                const dateValue = `${year}-${selectedMonth.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+                const dateDisplay = `${monthNames[selectedMonth]}${day}日 (星期${weekdayNames[dayOfWeek]})`;
+                
+                const dateDiv = document.createElement('div');
+                dateDiv.className = 'date-item p-2 border border-gray-200 rounded-lg hover:border-purple-300 transition-colors cursor-pointer text-center';
+                dateDiv.onclick = () => selectDate(dateValue, dateDisplay, dayOfWeek);
+                
+                dateDiv.innerHTML = `
+                    <div class="text-sm font-medium text-gray-800">${day}</div>
+                    <div class="text-xs text-gray-500">星期${weekdayNames[dayOfWeek]}</div>
+                `;
+                
+                dateGrid.appendChild(dateDiv);
+            }
+        }
+
+        // 按 Enter 鍵加入選單
+        document.addEventListener('DOMContentLoaded', function() {
+            const userNameInput = document.getElementById('userName');
+            if (userNameInput) {
+                userNameInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        joinMenu();
+                    }
+                });
+            }
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9757ae16d001842a',t:'MTc1NjI1NjkzMC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
